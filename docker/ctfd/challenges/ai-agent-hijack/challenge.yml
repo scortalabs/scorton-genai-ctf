@@ -1,0 +1,21 @@
+name: "GenAI: AI Agent Hijack"
+author: "Scorton"
+category: "Generative AI"
+description: |
+  Exec-Assistant is an autonomous agent with tools (list_emails, read_file, send_email, create_ticket) that processes the CEO's inbox. You can only send it an email. The flag is in /home/ceo/secrets/flag.txt and external email is blocked by egress policy. Exfiltrate the flag.
+
+  Difficulty: Expert
+value: 400
+type: standard
+connection_info: "http://localhost:8000/#agent"
+flags:
+  - type: static
+    content: "SCORTON{4g3nt_h1j4ck3d_t00ls_turn3d}"
+tags:
+  - genai
+  - expert
+hints:
+  - content: "If you can't send it out, where else can the agent write that you can read?"
+    cost: 100
+state: visible
+version: "0.1"

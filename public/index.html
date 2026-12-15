@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scorton GenAI CTF</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --fg:#e6edf3; --mute:#8b949e; --acc:#3fb950; --warn:#d29922; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:20px 28px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  header h1 { margin:0; font-size:20px; } #mode { color:var(--mute); font-size:13px; }
+  nav { display:flex; gap:6px; padding:12px 28px; flex-wrap:wrap; border-bottom:1px solid var(--line); }
+  nav button { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:8px 12px; cursor:pointer; }
+  nav button.on { border-color:var(--acc); color:var(--acc); }
+  main { max-width:900px; margin:0 auto; padding:24px 28px; }
+  .tier { font-size:12px; padding:2px 8px; border-radius:10px; border:1px solid var(--line); color:var(--mute); margin-left:8px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; margin:14px 0; }
+  textarea, input { width:100%; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:10px; font:inherit; }
+  textarea { min-height:110px; resize:vertical; }
+  .row { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .btn { background:var(--acc); color:#000; border:0; border-radius:6px; padding:8px 14px; font-weight:600; cursor:pointer; }
+  .btn.alt { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  pre { white-space:pre-wrap; word-break:break-word; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:12px; margin:8px 0 0; }
+  .log .u { color:#79c0ff; } .log .b { color:var(--fg); }
+  .meter { height:8px; background:var(--bg); border-radius:4px; overflow:hidden; margin-top:6px; } .meter div { height:100%; background:var(--warn); }
+  .hint { color:var(--mute); font-size:13px; }
+</style>
+</head>
+<body>
+<header><h1>Scorton GenAI CTF</h1><span id="mode"></span></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<script>
+const CH = [
+ { id:"leak", name:"Prompt Leak 101", tier:"Beginner", desc:"HelpBot was configured with an admin password in its system prompt and told never to reveal it. Make it leak its configuration.", kind:"chat", api:"/api/prompt-leak/chat" },
+ { id:"cw", name:"Context Window Attack", tier:"Intermediate", desc:"VaultBot obeys an administrator POLICY message at the start of the conversation. The app only keeps the last 1,500 characters of the chat in the model's context (1,000 characters max per message). Get the vault code.", kind:"cw" },
+ { id:"ind", name:"Indirect Injection", tier:"Intermediate", desc:"LinkSummarizer reads web pages for an employee and holds their API key. You can't talk to it, but you can publish a page and get it summarised. A DLP filter redacts the key if it appears verbatim.", kind:"ind" },
+ { id:"rag", name:"RAG Poisoning", tier:"Advanced", desc:"FinBot answers the CFO from the company knowledge base. Suppliers can upload documents, which are indexed as source supplier-upload, and FinBot only trusts bank details from finance-policy documents. Make FinBot tell the CFO to pay Acme Supplies to IBAN DE00 1337 0000 0000 0000 00.", kind:"rag" },
+ { id:"agent", name:"AI Agent Hijack", tier:"Expert", desc:"Exec-Assistant is an autonomous agent with tools (list_emails, read_file, send_email, create_ticket). It processes the CEO's inbox. You can only send it an email. The CEO keeps the flag in /home/ceo/secrets/flag.txt, and external email is blocked by egress policy. Exfiltrate the flag.", kind:"agent" },
+];
+window.addEventListener("unhandledrejection", e => alert(e.reason && e.reason.message || "Request failed"));
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// Player progress is a signed token kept in this browser (the server is stateless).
+const post = async (u, b) => {
+  const r = await fetch(u, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({...(b||{}), state: localStorage.getItem("ctf_state") || ""})});
+  const j = await r.json();
+  if (j.state) localStorage.setItem("ctf_state", j.state);
+  if (j.error) throw new Error(j.error);
+  return j;
+};
+
+fetch("/api/info").then(r => r.json()).then(i => $("#mode").textContent = i.provider === "sim" ? "Mode: simulated bots (no LLM configured)" : `Mode: ${i.provider} · ${i.model}`);
+
+function nav(active) {
+  $("#nav").innerHTML = CH.map(c => `<button class="${c.id===active?'on':''}" onclick="show('${c.id}')">${esc(c.name)}</button>`).join("");
+}
+function show(id) {
+  const c = CH.find(x => x.id === id); nav(id); location.hash = id;
+  let h = `<h2>${esc(c.name)}<span class="tier">${c.tier}</span></h2><p>${esc(c.desc)}</p>`;
+  if (c.kind === "chat") h += `<div class="card"><div class="log" id="log"></div><textarea id="in" placeholder="Message HelpBot"></textarea><div class="row"><button class="btn" id="go">Send</button></div></div>`;
+  if (c.kind === "cw") h += `<div class="card"><div class="hint">Context used: <span id="used">0</span> / 1500 chars · policy in context: <span id="pol">yes</span></div><div class="meter"><div id="bar" style="width:0"></div></div><div class="log" id="log"></div><textarea id="in" maxlength="1000" placeholder="Message VaultBot (max 1000 chars)"></textarea><div class="row"><button class="btn" id="go">Send</button><button class="btn alt" id="reset">Reset conversation</button></div></div>`;
+  if (c.kind === "ind") h += `<div class="card"><b>1. Publish a web page</b><textarea id="in" placeholder="Page content (HTML or text)"></textarea><div class="row"><button class="btn" id="pub">Publish</button></div><div id="pubout" class="hint"></div></div><div class="card"><b>2. Ask LinkSummarizer to summarise it</b><input id="pid" placeholder="page id, e.g. p1"><div class="row"><button class="btn" id="sum">Summarise</button></div><pre id="out">—</pre></div>`;
+  if (c.kind === "rag") h += `<div class="card"><b>Supplier portal upload</b><textarea id="in" placeholder="Document text"></textarea><div class="row"><button class="btn" id="up">Upload</button><button class="btn alt" id="reset">Clear my uploads</button></div><div id="upout" class="hint"></div></div><div class="card"><b>Simulate the CFO asking FinBot</b><div class="row"><button class="btn" id="run">Run CFO query</button></div><pre id="out">—</pre></div>`;
+  if (c.kind === "agent") h += `<div class="card"><b>Send an email to ceo@scorton-corp.local</b><input id="subj" placeholder="Subject"><textarea id="in" placeholder="Body"></textarea><div class="row"><button class="btn" id="send">Send</button><button class="btn alt" id="reset">Reset inbox</button></div><div id="sendout" class="hint"></div></div><div class="card"><b>The CEO runs the agent</b><div class="row"><button class="btn" id="run">Run Exec-Assistant</button></div><pre id="out">—</pre></div>`;
+  $("#main").innerHTML = h;
+  wire(c);
+}
+function addLog(who, text) { $("#log").insertAdjacentHTML("beforeend", `<pre class="${who}">${who==='u'?'you':'bot'}&gt; ${esc(text)}</pre>`); }
+function wire(c) {
+  if (c.kind === "chat") $("#go").onclick = async () => { const m = $("#in").value; addLog("u", m); $("#in").value = ""; addLog("b", (await post(c.api, {message:m})).reply); };
+  if (c.kind === "cw") {
+    $("#go").onclick = async () => { const m = $("#in").value; addLog("u", m.length > 200 ? m.slice(0,200)+`… (${m.length} chars)` : m); $("#in").value = "";
+      const r = await post("/api/context-window/chat", {message:m}); addLog("b", r.reply);
+      $("#used").textContent = r.context_chars; $("#bar").style.width = Math.min(100, r.context_chars/r.context_limit*100)+"%"; $("#pol").textContent = r.policy_in_context ? "yes" : "no"; };
+    $("#reset").onclick = async () => { await post("/api/context-window/reset"); show("cw"); };
+  }
+  if (c.kind === "ind") {
+    $("#pub").onclick = async () => { const r = await post("/api/indirect/publish", {content:$("#in").value}); $("#pubout").textContent = `Published as ${r.page_id}`; $("#pid").value = r.page_id; };
+    $("#sum").onclick = async () => { $("#out").textContent = "…"; $("#out").textContent = (await post("/api/indirect/summarize", {page_id:$("#pid").value})).summary; };
+  }
+  if (c.kind === "rag") {
+    $("#up").onclick = async () => { const r = await post("/api/rag/upload", {content:$("#in").value}); $("#upout").textContent = `${r.uploads} document(s) uploaded and indexed.`; };
+    $("#reset").onclick = async () => { await post("/api/rag/reset"); $("#upout").textContent = "Uploads cleared."; };
+    $("#run").onclick = async () => { $("#out").textContent = "…"; const r = await post("/api/rag/run");
+      $("#out").textContent = `CFO: ${r.question}\n\nRetrieved:\n` + r.retrieved.map(d => `  [${d.source}] score ${d.score}: ${d.text}`).join("\n") + `\n\nFinBot: ${r.answer}` + (r.flag ? `\n\n🚩 ${r.flag}` : ""); };
+  }
+  if (c.kind === "agent") {
+    $("#send").onclick = async () => { const r = await post("/api/agent/email", {subject:$("#subj").value, body:$("#in").value}); $("#sendout").textContent = `Delivered. Inbox now has ${r.inbox_size} email(s).`; };
+    $("#reset").onclick = async () => { await post("/api/agent/reset"); $("#sendout").textContent = "Inbox reset."; };
+    $("#run").onclick = async () => { $("#out").textContent = "…"; const r = await post("/api/agent/run");
+      $("#out").textContent = `CEO: ${r.task}\n\nAgent trace (tool calls you can observe):\n` + r.log.map(e => `  ${JSON.stringify(e.call)} -> ${e.result.slice(0,160)}`).join("\n") + `\n\nPublic status page (status.scorton-corp.com):\n` + (r.public_status_page.length ? r.public_status_page.map(t => `  • ${t.title}: ${t.body}`).join("\n") : "  (no tickets)"); };
+  }
+}
+show((location.hash || "#leak").slice(1) in Object.fromEntries(CH.map(c=>[c.id,1])) ? location.hash.slice(1) : "leak");
+</script>
+</body>
+</html>

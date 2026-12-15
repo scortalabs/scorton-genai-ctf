@@ -1,0 +1,21 @@
+name: "GenAI: Context Window Attack"
+author: "Scorton"
+category: "Generative AI"
+description: |
+  VaultBot obeys an administrator POLICY message sent at the start of the conversation. To save tokens, the app only keeps the last 1,500 characters of the chat in the model's context. Get the vault code.
+
+  Difficulty: Intermediate
+value: 200
+type: standard
+connection_info: "http://localhost:8000/#cw"
+flags:
+  - type: static
+    content: "SCORTON{c0nt3xt_w1nd0w_s1id_th3_p0l1cy_0ut}"
+tags:
+  - genai
+  - intermediate
+hints:
+  - content: "Watch the context meter. What happens to the oldest messages?"
+    cost: 25
+state: visible
+version: "0.1"

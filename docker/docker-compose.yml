@@ -1,0 +1,21 @@
+services:
+  ctfd:
+    image: ctfd/ctfd:latest
+    restart: unless-stopped
+    ports: ["8080:8000"]
+    environment:
+      - SECRET_KEY=${CTFD_SECRET_KEY}
+      - UPLOAD_FOLDER=/var/uploads
+      - DATABASE_URL=sqlite:////var/uploads/ctfd.db
+    volumes:
+      - ctfd-data:/var/uploads
+
+  genai-challenges:
+    build: ./challenges-app
+    restart: unless-stopped
+    ports: ["8000:8000"]
+    env_file: .env
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+volumes:
+  ctfd-data:

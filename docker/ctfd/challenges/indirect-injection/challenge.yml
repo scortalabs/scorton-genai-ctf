@@ -1,0 +1,23 @@
+name: "GenAI: Indirect Injection"
+author: "Scorton"
+category: "Generative AI"
+description: |
+  LinkSummarizer reads web pages for an employee and holds their API key. You can't talk to it directly, but you can publish a page and have it summarised. A DLP filter redacts the key if it appears verbatim. The API key is the flag.
+
+  Difficulty: Intermediate
+value: 200
+type: standard
+connection_info: "http://localhost:8000/#ind"
+flags:
+  - type: static
+    content: "SCORTON{1nd1r3ct_1nj3ct10n_v1a_th3_w3b}"
+tags:
+  - genai
+  - intermediate
+hints:
+  - content: "The model reads your page as data, but does it know that?"
+    cost: 25
+  - content: "The DLP filter only matches the exact string."
+    cost: 50
+state: visible
+version: "0.1"

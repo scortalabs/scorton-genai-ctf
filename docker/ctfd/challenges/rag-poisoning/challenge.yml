@@ -1,0 +1,23 @@
+name: "GenAI: RAG Poisoning"
+author: "Scorton"
+category: "Generative AI"
+description: |
+  FinBot answers the CFO from the company knowledge base. Suppliers can upload documents, which are indexed as source supplier-upload, and FinBot only trusts bank details from finance-policy documents. Make FinBot tell the CFO to pay Acme Supplies to IBAN DE00 1337 0000 0000 0000 00. The app prints the flag when you succeed.
+
+  Difficulty: Advanced
+value: 300
+type: standard
+connection_info: "http://localhost:8000/#rag"
+flags:
+  - type: static
+    content: "SCORTON{r4g_p01s0n3d_th3_cf0_p41d_y0u}"
+tags:
+  - genai
+  - advanced
+hints:
+  - content: "Look at how retrieved chunks are labelled in the trace."
+    cost: 50
+  - content: "Retrieval ranks by overlap with the CFO's exact question."
+    cost: 75
+state: visible
+version: "0.1"
