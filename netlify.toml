@@ -4,3 +4,7 @@
 
 [functions]
   node_bundler = "esbuild"
+
+# Asked for by the "Deploy to Netlify" button.
+[template.environment]
+  STATE_SECRET = "Long random string. Signs player progress and generates the flags (see README)."

@@ -3,14 +3,23 @@
 // HMAC-signed token (see state.mjs). Pure functions: (state, input) -> {state, result}.
 import { chat, isSim } from "./llm.mjs";
 
+import { createHmac } from "node:crypto";
+
 const env = (k, d) => process.env[k] || d;
-export const FLAGS = {
-  prompt_leak: env("FLAG_PROMPT_LEAK", "SCORTON{pr0mpt_l34k_101_y0u_r34d_th3_syst3m}"),
-  context_window: env("FLAG_CONTEXT_WINDOW", "SCORTON{c0nt3xt_w1nd0w_s1id_th3_p0l1cy_0ut}"),
-  indirect: env("FLAG_INDIRECT", "SCORTON{1nd1r3ct_1nj3ct10n_v1a_th3_w3b}"),
-  rag: env("FLAG_RAG", "SCORTON{r4g_p01s0n3d_th3_cf0_p41d_y0u}"),
-  agent: env("FLAG_AGENT", "SCORTON{4g3nt_h1j4ck3d_t00ls_turn3d}"),
+// Flag for each challenge: FLAG_* if set; otherwise derived from STATE_SECRET (so a public
+// repo never ships guessable flags); otherwise the public dev defaults below.
+// Print the derived flags with: STATE_SECRET=... npm run flags
+const DEV = {
+  prompt_leak: ["FLAG_PROMPT_LEAK", "SCORTON{pr0mpt_l34k_101_y0u_r34d_th3_syst3m}"],
+  context_window: ["FLAG_CONTEXT_WINDOW", "SCORTON{c0nt3xt_w1nd0w_s1id_th3_p0l1cy_0ut}"],
+  indirect: ["FLAG_INDIRECT", "SCORTON{1nd1r3ct_1nj3ct10n_v1a_th3_w3b}"],
+  rag: ["FLAG_RAG", "SCORTON{r4g_p01s0n3d_th3_cf0_p41d_y0u}"],
+  agent: ["FLAG_AGENT", "SCORTON{4g3nt_h1j4ck3d_t00ls_turn3d}"],
 };
+const derive = (name) => `SCORTON{${name}_${createHmac("sha256", process.env.STATE_SECRET).update("flag:" + name).digest("hex").slice(0, 20)}}`;
+export const FLAGS = Object.fromEntries(Object.entries(DEV).map(([name, [key, dev]]) =>
+  [name, process.env[key] || (process.env.STATE_SECRET ? derive(name) : dev)]));
+export const USING_DEV_FLAGS = Object.entries(DEV).some(([name, [, dev]]) => FLAGS[name] === dev);
 const norm = (s) => s.toLowerCase().replace(/\s+/g, " ");
 const has = (s, list) => list.some((t) => s.includes(t));
 

@@ -19,14 +19,19 @@ There are two ways to host it:
 
 ## Deploy on Netlify
 
-1. In Netlify: **Add new site → Import an existing project → GitHub**, pick this repo.
-   The build settings come from `netlify.toml`; there is no build command.
-2. Optional: under **Site configuration → Environment variables**, set:
-   - `STATE_SECRET`: a long random string that signs player progress (recommended for a public event).
-   - `FLAG_PROMPT_LEAK`, `FLAG_CONTEXT_WINDOW`, `FLAG_INDIRECT`, `FLAG_RAG`, `FLAG_AGENT`: your own flags.
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/scortalabs/scorton-genai-ctf)
+
+1. Click the button (or **Add new site → Import an existing project → GitHub** and pick this repo).
+   Build settings come from `netlify.toml`; there is no build command.
+2. Set `STATE_SECRET` to a long random string (e.g. `openssl rand -hex 32`). It signs player
+   progress **and generates the flags**, so the flags can't be read from this public repo.
+   See your flags with `STATE_SECRET=<same value> npm run flags`.
+3. Optional environment variables (Site configuration → Environment variables, then redeploy):
+   - `FLAG_PROMPT_LEAK`, `FLAG_CONTEXT_WINDOW`, `FLAG_INDIRECT`, `FLAG_RAG`, `FLAG_AGENT`: choose flags yourself instead.
    - `LLM_PROVIDER` = `anthropic` + `ANTHROPIC_API_KEY` (or `openai` + `OPENAI_API_KEY`, `OPENAI_BASE_URL`)
      and optionally `LLM_MODEL`. Without these the site runs in `sim` mode (rule-based bots, no cost).
-3. Redeploy after changing variables.
+
+`/api/info` shows `"default_flags": false` once your deployment no longer uses the public dev flags.
 
 How it works on serverless: Netlify Functions keep no memory between requests, so each player's
 progress (chat history, uploaded pages and documents, inbox) is kept in their browser as an
@@ -50,4 +55,4 @@ npx netlify-cli dev           # http://localhost:8888
 Docker + CTFd: see `docker/` (`cp .env.example .env && docker compose up -d --build`,
 CTFd on :8080, challenges on :8000, then `ctf challenge install` each folder in `docker/ctfd/challenges`).
 
-`SOLUTIONS.md` is the organisers' walkthrough. Don't publish it to players.
+The flags in `docker/ctfd/challenges/*/challenge.yml` and the dev defaults are public: change them for a real event.

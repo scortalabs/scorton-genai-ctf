@@ -22,7 +22,7 @@ const ROUTES = {
 
 export default async (req) => {
   const route = new URL(req.url).pathname.replace(/^\/api\//, "");
-  if (route === "info") return json({ provider: PROVIDER, model: isSim() ? null : MODEL });
+  if (route === "info") return json({ provider: PROVIDER, model: isSim() ? null : MODEL, default_flags: C.USING_DEV_FLAGS });
   const fn = ROUTES[route];
   if (!fn) return json({ error: "not found" }, 404);
   if (req.method !== "POST") return json({ error: "use POST" }, 405);
